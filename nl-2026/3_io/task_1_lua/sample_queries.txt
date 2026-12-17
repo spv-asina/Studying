@@ -1,0 +1,7 @@
+Bob report.txt r
+Bob report.txt w
+Carol report.txt r
+Alice owner_denied.txt r
+Bob owner_denied.txt r
+Carol manual.txt r
+

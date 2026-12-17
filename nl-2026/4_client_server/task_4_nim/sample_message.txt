@@ -1,0 +1,8 @@
+From: pavel@localhost
+To: receiver@localhost
+Subject: Local test
+
+Hello from Nim.
+.Leading dot stays.
+.
+End.

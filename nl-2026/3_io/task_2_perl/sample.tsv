@@ -1,0 +1,6 @@
+id	source	translation
+ok	User %s: %d files	%s: %d файлов
+wrong_type	User %s: %d files	%s: %s файлов
+missing	Value %f	Значение
+percent	Done 100%%	Готово 100%%
+invalid	Code %q	Код %s

@@ -1,0 +1,4 @@
+name,foreground,background
+black_white,#000000,#FFFFFF
+same_colour,#123456,#123456
+grey_white,#777777,#FFFFFF

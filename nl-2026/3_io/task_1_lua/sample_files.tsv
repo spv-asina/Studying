@@ -1,0 +1,4 @@
+file	owner	group	mode
+report.txt	Alice	dev	640
+owner_denied.txt	Alice	dev	040
+manual.txt	Alice	dev	644
