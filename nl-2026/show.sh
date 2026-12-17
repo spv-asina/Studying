@@ -91,36 +91,78 @@ for index in "${!source_files[@]}"; do
     [[ -f "${source_files[index]}" ]] || fail "Не найден ${source_files[index]}"
 done
 
-command -v gnome-terminal >/dev/null 2>&1 || fail 'Нужен gnome-terminal. Для запуска здесь используйте --run-only.'
-[[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]] || fail 'Нужен графический сеанс. Для запуска здесь используйте --run-only.'
+has_gui() {
+    [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]
+}
 
-if command -v code >/dev/null 2>&1; then
-    editor=(code --new-window)
-elif command -v gedit >/dev/null 2>&1; then
-    editor=(gedit --new-window)
-elif command -v gnome-text-editor >/dev/null 2>&1; then
-    editor=(gnome-text-editor)
-elif command -v xdg-open >/dev/null 2>&1; then
-    editor=(xdg-open)
+print_sources() {
+    printf 'Исходники задания:\n'
+    printf '  %s\n' "${source_files[@]}"
+}
+
+open_sources() {
+    if command -v code >/dev/null 2>&1; then
+        if code --new-window "${source_files[@]}" </dev/null >/dev/null 2>&1; then return; fi
+    fi
+    if command -v gedit >/dev/null 2>&1; then
+        if gedit --new-window "${source_files[@]}" </dev/null >/dev/null 2>&1; then return; fi
+    fi
+    if command -v gnome-text-editor >/dev/null 2>&1; then
+        if gnome-text-editor "${source_files[@]}" </dev/null >/dev/null 2>&1; then return; fi
+    fi
+    if command -v xdg-open >/dev/null 2>&1; then
+        local opened=0
+        local failed=0
+        local child
+        local children=()
+        for source_file in "${source_files[@]}"; do
+            xdg-open "$source_file" </dev/null >/dev/null 2>&1 &
+            children+=("$!")
+        done
+        for child in "${children[@]}"; do
+            if wait "$child"; then opened=$((opened + 1)); else failed=$((failed + 1)); fi
+        done
+        if [[ $opened -gt 0 && $failed == 0 ]]; then return; fi
+    fi
+    printf 'Не удалось открыть исходники в графическом редакторе.\n' >&2
+    print_sources >&2
+}
+
+printf '%s — %s\n' "$task_id" "$task_name"
+print_sources
+if has_gui; then
+    open_sources &
 else
-    fail 'Установите VS Code, gedit или gnome-text-editor. Для запуска здесь используйте --run-only.'
+    printf 'Графический сеанс не обнаружен. Пути к исходникам указаны выше.\n'
 fi
 
-if [[ "${editor[0]}" == 'xdg-open' ]]; then
-    for source_file in "${source_files[@]}"; do
-        xdg-open "$source_file" </dev/null >/dev/null &
-    done
-else
-    "${editor[@]}" "${source_files[@]}" </dev/null >/dev/null &
+if [[ -t 0 || -t 1 || -t 2 ]]; then
+    printf '\n$ bash ./run.sh %s\n\n' "$task_id"
+    exec bash ./run.sh "$task_id"
 fi
 
-gnome-terminal --window --title="$task_id — $task_name" --working-directory="$project_dir" -- \
-    bash -c '
-        cd -- "$1" || exit 1
-        printf "\n$ bash run.sh %s\n\n" "$2"
-        result=0
-        bash ./run.sh "$2" || result=$?
-        printf "\nКод завершения: %s\n" "$result"
-        printf "Каталог результатов: .output/%s/. Для закрытия окна введите exit.\n\n" "$2"
-        exec bash -i
-    ' show.sh "$project_dir" "$task_id"
+if has_gui && command -v gnome-terminal >/dev/null 2>&1; then
+    result=0
+    gnome-terminal --wait --window --title="$task_id — $task_name" --working-directory="$project_dir" -- \
+        bash -c '
+            cd -- "$1" || exit 1
+            printf "\n$ bash ./run.sh %s\n\n" "$2"
+            result=0
+            bash ./run.sh "$2" || result=$?
+            printf "\nКод завершения: %s\n" "$result"
+            printf "Каталог результатов: .output/%s/. Для закрытия окна введите exit.\n\n" "$2"
+            if [[ -t 0 || -t 1 || -t 2 ]]; then bash -i || true; fi
+            exit "$result"
+        ' show.sh "$project_dir" "$task_id" || result=$?
+    exit "$result"
+fi
+
+printf -v run_command 'cd -- %q && bash ./run.sh %q' "$project_dir" "$task_id"
+printf 'Текущий терминал недоступен, отдельное окно терминала открыть не удалось.\n' >&2
+printf 'Откройте любой терминал и выполните:\n%s\n' "$run_command" >&2
+if has_gui && command -v zenity >/dev/null 2>&1; then
+    zenity --error --no-markup --title='Запуск задания' \
+        --text="Откройте любой терминал и выполните:
+$run_command" >/dev/null 2>&1 || true
+fi
+exit 1
